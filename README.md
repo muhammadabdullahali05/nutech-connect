@@ -2,7 +2,7 @@
 
 > **An AI-powered civic assistant that helps NUTECH students access university services and campus information through natural language.**
 
-🔗 **Live Demo:** [NUTECH Connect AI](https://nutech-connect-nu.vercel.app/?utm_source=chatgpt.com)
+🔗 **Live Demo:** [NUTECH Connect AI](https://nutech-connect-nu.vercel.app)
 
 ## 📌 Overview
 
@@ -43,8 +43,8 @@ The system uses **Gemma** as its intelligence layer. Student queries are process
 ## 🚀 Run Locally
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-cd YOUR-REPOSITORY
+git clone https://github.com/muhammadabdullahali05/nutech-connect.git
+cd nutech-connect
 npm install
 npm run dev
 ```
