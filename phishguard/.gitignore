@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Regenerated deterministically by `./run.sh train` (seed 42)
+data/*.csv

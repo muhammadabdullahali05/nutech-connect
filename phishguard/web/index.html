@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishGuard URL scanner</title>
+<meta name="claude:search" content="PhishGuard is a phishing-link scanner: paste a web address and it returns a 0-100 risk score, a safe/caution/suspicious/dangerous verdict, and a plain-English list of the exact traits that made it score that way. It breaks the address into subdomain, real domain and path so you can see who actually owns the link, and includes a batch mode for checking many links at once. Looks like a security operations console with a risk dial and severity-coded findings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@500;700;900&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a scanning console - one wide input, verdict dial and URL
+   anatomy on the left, severity-ranked findings on the right.            */
+:root {
+  --bg:            #eef1f5;
+  --surface:       #ffffff;
+  --surface-sunk:  #e4e9ef;
+  --line:          #cfd8e3;
+  --line-soft:     #e2e8f0;
+  --ink:           #16202b;
+  --ink-soft:      #52657b;
+  --ink-faint:     #7f91a6;
+  --accent:        #19657f;
+  --accent-soft:   #d3e7ee;
+  --safe:          #11724c;
+  --caution:       #8a6200;
+  --suspicious:    #b1500d;
+  --danger:        #a81f1a;
+  --safe-bg:       #d8ece2;
+  --caution-bg:    #f6eacb;
+  --suspicious-bg: #f8e0cd;
+  --danger-bg:     #f6d9d7;
+  --display: "Chivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Public Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", Menlo, monospace;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 32, 48, .07), 0 8px 24px -12px rgba(16, 32, 48, .22);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            #0d1318;
+    --surface:       #151e26;
+    --surface-sunk:  #0f171e;
+    --line:          #2a3845;
+    --line-soft:     #1f2b35;
+    --ink:           #e6edf4;
+    --ink-soft:      #9db0c3;
+    --ink-faint:     #6e8298;
+    --accent:        #4bb3d4;
+    --accent-soft:   #16323f;
+    --safe:          #4cc38a;
+    --caution:       #e0b64b;
+    --suspicious:    #f08b4c;
+    --danger:        #f3736c;
+    --safe-bg:       #11291f;
+    --caution-bg:    #2b2413;
+    --suspicious-bg: #2e1d12;
+    --danger-bg:     #2d1514;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 10px 30px -14px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:            #0d1318;
+  --surface:       #151e26;
+  --surface-sunk:  #0f171e;
+  --line:          #2a3845;
+  --line-soft:     #1f2b35;
+  --ink:           #e6edf4;
+  --ink-soft:      #9db0c3;
+  --ink-faint:     #6e8298;
+  --accent:        #4bb3d4;
+  --accent-soft:   #16323f;
+  --safe:          #4cc38a;
+  --caution:       #e0b64b;
+  --suspicious:    #f08b4c;
+  --danger:        #f3736c;
+  --safe-bg:       #11291f;
+  --caution-bg:    #2b2413;
+  --suspicious-bg: #2e1d12;
+  --danger-bg:     #2d1514;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 10px 30px -14px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 15px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+a { color: var(--accent); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 72px; }
+
+/* ---------- header ---------- */
+header {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  position: sticky; top: 0; z-index: 20;
+}
+.bar {
+  max-width: 1180px; margin: 0 auto; padding: 14px 20px;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo svg { width: 26px; height: 26px; flex: none; }
+.logo b { font-family: var(--display); font-weight: 900; font-size: 19px; letter-spacing: -.02em; }
+.logo span { color: var(--ink-faint); font-size: 12.5px; }
+.spacer { flex: 1 1 auto; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--ink-soft); background: var(--surface-sunk);
+  font-family: var(--mono);
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); flex: none; }
+.chip.live { border-color: var(--safe); color: var(--safe); background: var(--safe-bg); }
+.chip.live .dot { background: var(--safe); }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 22px 0 20px; flex-wrap: wrap; }
+.tab {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  font: 600 14px/1 var(--body); color: var(--ink-soft);
+  padding: 11px 15px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.panel[hidden] { display: none; }
+
+/* ---------- scan box ---------- */
+.scanbox {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow);
+}
+.scanbox h2 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.scanbox p.hint { color: var(--ink-soft); font-size: 13px; margin: 0 0 14px; }
+.inputrow { display: flex; gap: 10px; flex-wrap: wrap; }
+input[type=text], textarea {
+  flex: 1 1 320px; min-width: 0;
+  font: 500 14.5px/1.5 var(--mono); color: var(--ink);
+  background: var(--surface-sunk); border: 1px solid var(--line);
+  border-radius: 8px; padding: 12px 14px;
+}
+textarea { width: 100%; min-height: 150px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--ink-faint); font-family: var(--mono); }
+button.go {
+  appearance: none; cursor: pointer; flex: none;
+  font: 700 14.5px/1 var(--body); color: #fff; background: var(--accent);
+  border: 1px solid var(--accent); border-radius: 8px; padding: 0 22px; min-height: 44px;
+}
+button.go:hover { filter: brightness(1.08); }
+button.go:disabled { opacity: .55; cursor: progress; }
+button.ghost {
+  appearance: none; cursor: pointer; background: none; border: 1px solid var(--line);
+  color: var(--ink-soft); border-radius: 8px; padding: 0 14px; min-height: 44px;
+  font: 600 13.5px/1 var(--body);
+}
+button.ghost:hover { color: var(--ink); border-color: var(--ink-faint); }
+.examples { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; align-items: center; }
+.examples .lbl { font-size: 12px; color: var(--ink-faint); margin-right: 2px; }
+.ex {
+  appearance: none; cursor: pointer; font: 500 12px/1 var(--mono);
+  border: 1px solid var(--line); background: var(--surface-sunk); color: var(--ink-soft);
+  border-radius: 999px; padding: 6px 11px; max-width: 100%; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.ex:hover { border-color: var(--accent); color: var(--accent); }
+.ex.bad { border-left: 3px solid var(--danger); }
+.ex.good { border-left: 3px solid var(--safe); }
+
+/* ---------- results ---------- */
+.grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+}
+.card > h3 {
+  font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-faint); padding: 13px 16px; border-bottom: 1px solid var(--line-soft);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.card .body { padding: 16px; }
+
+/* verdict dial */
+.dial { display: grid; place-items: center; padding: 20px 16px 6px; }
+.dial svg { width: 100%; max-width: 230px; height: auto; display: block; }
+.dial .num { font-family: var(--display); font-weight: 900; font-size: 44px; letter-spacing: -.03em; }
+.dial .den { font-family: var(--mono); font-size: 12px; fill: var(--ink-faint); }
+.verdict-strip {
+  margin: 0 16px 16px; padding: 12px 14px; border-radius: 8px;
+  border-left: 4px solid currentColor;
+}
+.verdict-strip .vlabel { font-family: var(--display); font-weight: 700; font-size: 15.5px; }
+.verdict-strip .vaction { color: var(--ink); font-size: 13.2px; margin-top: 5px; opacity: .92; }
+.v-safe       { color: var(--safe);       background: var(--safe-bg); }
+.v-caution    { color: var(--caution);    background: var(--caution-bg); }
+.v-suspicious { color: var(--suspicious); background: var(--suspicious-bg); }
+.v-dangerous  { color: var(--danger);     background: var(--danger-bg); }
+
+/* score meter breakdown */
+.meters { display: grid; gap: 9px; padding: 0 16px 16px; }
+.meter { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 9px; font-size: 12px; }
+.meter .mname { color: var(--ink-soft); }
+.meter .mval { font-family: var(--mono); text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.track { display: block; height: 6px; border-radius: 3px; background: var(--surface-sunk); overflow: hidden; }
+.fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .5s cubic-bezier(.2,.8,.3,1); }
+
+/* URL anatomy */
+.anatomy { font-family: var(--mono); font-size: 13.5px; line-height: 2.1; overflow-wrap: anywhere; }
+.anatomy em { font-style: normal; padding: 2px 4px; border-radius: 4px; }
+.seg-scheme { color: var(--ink-faint); }
+.seg-sub    { background: var(--caution-bg); color: var(--caution); }
+.seg-dom    { background: var(--accent-soft); color: var(--accent); font-weight: 600; outline: 1px solid var(--accent); }
+.seg-path   { color: var(--ink-soft); }
+.anatomy-key { display: grid; gap: 6px; margin-top: 14px; font-family: var(--body); font-size: 12.5px; }
+.anatomy-key div { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
+.anatomy-key dt { color: var(--ink-faint); }
+.anatomy-key dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+
+/* findings */
+.finding { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line-soft); }
+.finding:last-child { border-bottom: 0; }
+.sev {
+  font: 700 10.5px/1 var(--body); letter-spacing: .07em; text-transform: uppercase;
+  padding: 5px 7px; border-radius: 4px; text-align: center; height: fit-content;
+}
+.sev-critical { background: var(--danger-bg); color: var(--danger); }
+.sev-high     { background: var(--suspicious-bg); color: var(--suspicious); }
+.sev-medium   { background: var(--caution-bg); color: var(--caution); }
+.sev-low      { background: var(--surface-sunk); color: var(--ink-soft); }
+.sev-info     { background: var(--safe-bg); color: var(--safe); }
+.finding .ftitle { font-weight: 600; font-size: 14px; }
+.finding .fdetail { color: var(--ink-soft); font-size: 13px; margin-top: 3px; }
+.finding .fweight { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
+
+/* signals table */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); }
+th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); font-weight: 700; }
+td.n { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+td code { font-family: var(--mono); font-size: 12.5px; }
+.scroller { overflow-x: auto; }
+tr.row-dangerous td:first-child  { box-shadow: inset 3px 0 var(--danger); }
+tr.row-suspicious td:first-child { box-shadow: inset 3px 0 var(--suspicious); }
+tr.row-caution td:first-child    { box-shadow: inset 3px 0 var(--caution); }
+tr.row-safe td:first-child       { box-shadow: inset 3px 0 var(--safe); }
+.pill { font: 700 11px/1 var(--body); padding: 4px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .05em; }
+.pill-dangerous { background: var(--danger-bg); color: var(--danger); }
+.pill-suspicious { background: var(--suspicious-bg); color: var(--suspicious); }
+.pill-caution { background: var(--caution-bg); color: var(--caution); }
+.pill-safe { background: var(--safe-bg); color: var(--safe); }
+
+/* batch summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .tn { font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile .tl { font-size: 11.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-top: 2px; }
+
+.note { font-size: 12.5px; color: var(--ink-faint); margin-top: 14px; }
+.prose { max-width: 68ch; }
+.prose h3 { font-size: 16px; margin: 22px 0 7px; }
+.prose p, .prose li { color: var(--ink-soft); font-size: 14px; }
+.prose code { font-family: var(--mono); font-size: 13px; background: var(--surface-sunk); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+.steps { display: grid; gap: 10px; counter-reset: s; list-style: none; padding: 0; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 11px; align-items: start; }
+.steps li::before {
+  counter-increment: s; content: counter(s);
+  font: 700 12px/24px var(--mono); text-align: center;
+  width: 24px; height: 24px; border-radius: 6px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.empty { color: var(--ink-faint); font-size: 13.5px; text-align: center; padding: 26px 16px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.6 4.2 5.4v6.1c0 4.7 3.2 8.2 7.8 9.9 4.6-1.7 7.8-5.2 7.8-9.9V5.4L12 2.6Z"
+              stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="color:var(--accent)"/>
+        <path d="m8.8 12.1 2.1 2.2 4.3-4.6" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"/>
+      </svg>
+      <div>
+        <b>PhishGuard</b><br>
+        <span>URL phishing detector</span>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <span class="chip" id="engine"><span class="dot"></span><span id="engine-text">checking engine…</span></span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-single" id="t-single">Scan a link</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-batch" id="t-batch">Batch scan</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-about" id="t-about">How it works</button>
+  </div>
+
+  <!-- ================= single ================= -->
+  <section class="panel" id="p-single" role="tabpanel" aria-labelledby="t-single">
+    <div class="scanbox">
+      <h2>Check a suspicious link</h2>
+      <p class="hint">Paste the address from the email or message. Nothing is opened or fetched — only the text of the address is analysed.</p>
+      <form id="form-single">
+        <div class="inputrow">
+          <input type="text" id="url" name="url" spellcheck="false" autocomplete="off"
+                 placeholder="https://example.com/login" aria-label="URL to scan">
+          <button class="go" type="submit" id="btn-scan">Scan link</button>
+        </div>
+      </form>
+      <div class="examples" id="examples">
+        <span class="lbl">Try:</span>
+      </div>
+    </div>
+
+    <div class="grid" id="result-area">
+      <div>
+        <div class="card" id="card-verdict">
+          <h3>Verdict <span id="timing" style="font-family:var(--mono);text-transform:none;letter-spacing:0"></span></h3>
+          <div class="dial">
+            <svg viewBox="0 0 240 142" role="img" aria-labelledby="dial-title">
+              <title id="dial-title">Risk score dial</title>
+              <path d="M24 126a96 96 0 0 1 192 0" fill="none" stroke="var(--surface-sunk)"
+                    stroke-width="17" stroke-linecap="round"/>
+              <path id="arc" d="M24 126a96 96 0 0 1 192 0" fill="none" stroke="var(--ink-faint)"
+                    stroke-width="17" stroke-linecap="round"
+                    stroke-dasharray="301.6" stroke-dashoffset="301.6"
+                    style="transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.3,1),stroke .3s"/>
+              <text id="score-num" class="num" x="120" y="112" text-anchor="middle" fill="var(--ink)">—</text>
+              <text class="den" x="120" y="132" text-anchor="middle">risk score / 100</text>
+            </svg>
+          </div>
+          <div class="verdict-strip v-safe" id="vstrip" hidden>
+            <div class="vlabel" id="vlabel"></div>
+            <div class="vaction" id="vaction"></div>
+          </div>
+          <div class="meters" id="meters" hidden>
+            <div class="meter"><span class="mname">Model</span><span class="track"><span class="fill" id="m-ml" style="width:0%"></span></span><span class="mval" id="v-ml">—</span></div>
+            <div class="meter"><span class="mname">Rules</span><span class="track"><span class="fill" id="m-rule" style="width:0%"></span></span><span class="mval" id="v-rule">—</span></div>
+            <div class="meter"><span class="mname">Combined</span><span class="track"><span class="fill" id="m-total" style="width:0%"></span></span><span class="mval" id="v-total">—</span></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px" id="card-anatomy" hidden>
+          <h3>Who really owns this link</h3>
+          <div class="body">
+            <div class="anatomy" id="anatomy"></div>
+            <dl class="anatomy-key" id="anatomy-key"></dl>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" id="card-findings">
+          <h3>Findings <span id="fcount" style="font-family:var(--mono);text-transform:none;letter-spacing:0"></span></h3>
+          <div id="findings"><div class="empty">Scan a link to see which phishing traits it carries, and which it does not.</div></div>
+        </div>
+
+        <div class="card" style="margin-top:18px" id="card-signals" hidden>
+          <h3>Extracted signals</h3>
+          <div class="scroller">
+            <table id="signals"><thead><tr><th>Feature</th><th style="text-align:right">Value</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= batch ================= -->
+  <section class="panel" id="p-batch" role="tabpanel" aria-labelledby="t-batch" hidden>
+    <div class="scanbox">
+      <h2>Scan many links at once</h2>
+      <p class="hint">One address per line — useful for checking a whole inbox export or a list of links from a report.</p>
+      <form id="form-batch">
+        <textarea id="urls" spellcheck="false" aria-label="URLs, one per line"></textarea>
+        <div class="inputrow" style="margin-top:10px">
+          <button class="go" type="submit" id="btn-batch">Scan all</button>
+          <button class="ghost" type="button" id="btn-sample">Load sample list</button>
+          <button class="ghost" type="button" id="btn-csv">Copy results as CSV</button>
+        </div>
+      </form>
+    </div>
+    <div id="batch-out"></div>
+  </section>
+
+  <!-- ================= about ================= -->
+  <section class="panel" id="p-about" role="tabpanel" aria-labelledby="t-about" hidden>
+    <div class="card"><div class="body prose">
+      <h2 style="font-size:19px">Three layers, in order</h2>
+      <ol class="steps" style="margin-top:14px">
+        <li><div><b>Reputation lookup.</b> The registrable domain is checked against an allowlist of well-known sites. A real login page is full of phishing vocabulary, so without this step <code>accounts.google.com</code> would be flagged. Only an exact domain match counts, so <code>google.com.verify-login.tk</code> is not covered by it.</div></li>
+        <li><div><b>Machine learning.</b> 66 lexical and structural features are extracted from the address — length, entropy, digit ratios, subdomain depth, brand edit distance, keyword counts — and a trained classifier returns a probability. The browser build of this page runs the rules only; the probability needs the Python service.</div></li>
+        <li><div><b>Rule engine.</b> 25 transparent rules produce the findings you see, so every score comes with reasons rather than a bare number. Their weights are summed and combined with the model at 35% / 65%.</div></li>
+      </ol>
+
+      <h3>What it deliberately does not do</h3>
+      <p>It never opens the link, resolves DNS, or fetches the page. Analysis is on the text of the address alone, which keeps it fast and means a malicious host never learns you checked it. The cost is that a shortened link such as <code>bit.ly/xyz</code> cannot be judged from text at all — that needs expansion, which is network work.</p>
+
+      <h3>Scoring bands</h3>
+      <table style="margin-top:8px">
+        <tbody>
+          <tr><td><span class="pill pill-safe">safe</span></td><td class="n">0–29</td><td>No strong phishing traits.</td></tr>
+          <tr><td><span class="pill pill-caution">caution</span></td><td class="n">30–54</td><td>Some unusual traits; check the spelling of the domain.</td></tr>
+          <tr><td><span class="pill pill-suspicious">suspicious</span></td><td class="n">55–79</td><td>Several phishing traits; do not log in through it.</td></tr>
+          <tr><td><span class="pill pill-dangerous">dangerous</span></td><td class="n">80–100</td><td>Almost certainly phishing; do not open.</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Any single critical finding raises the score to at least 72, and two raise it to at least 88, so a decisive structural giveaway is never averaged away by otherwise ordinary-looking text.</p>
+
+      <h3>Limits worth stating in a report</h3>
+      <p>The shipped model is trained on a generated corpus, so its headline accuracy is an upper bound rather than a field result. Retrain it on a live feed (PhishTank, OpenPhish) against a top-sites list before quoting numbers. Lexical detection also cannot see a compromised legitimate site, which carries no suspicious text at all.</p>
+    </div></div>
+  </section>
+</div>
+
+<script type="module">
+import { scanLocal } from "./engine.js";
+
+const $ = (id) => document.getElementById(id);
+const API = { available: false, modelLoaded: false };
+
+/* ---------- engine discovery ---------- */
+async function probe() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const response = await fetch("api/health", { signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) throw new Error("bad status");
+    const info = await response.json();
+    API.available = true;
+    API.modelLoaded = Boolean(info.model_loaded);
+    $("engine").classList.add("live");
+    $("engine-text").textContent = info.model_loaded
+      ? `ML model + ${info.rule_count} rules`
+      : `rules only · ${info.rule_count} rules`;
+  } catch {
+    API.available = false;
+    $("engine-text").textContent = "browser engine · 25 rules";
+  }
+}
+
+async function scan(url) {
+  if (API.available) {
+    try {
+      const response = await fetch("api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, explain: true }),
+      });
+      if (response.ok) return await response.json();
+    } catch { /* fall through to the local engine */ }
+  }
+  return scanLocal(url);
+}
+
+/* ---------- rendering ---------- */
+const VERDICT_COLOUR = {
+  safe: "var(--safe)", caution: "var(--caution)",
+  suspicious: "var(--suspicious)", dangerous: "var(--danger)",
+};
+const ARC = 301.6;
+
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function render(result) {
+  if (result.error) {
+    $("findings").innerHTML = `<div class="empty">${esc(result.error)}</div>`;
+    return;
+  }
+  const score = result.risk_score;
+  const colour = VERDICT_COLOUR[result.verdict];
+
+  $("score-num").textContent = score.toFixed(score % 1 ? 1 : 0);
+  $("score-num").setAttribute("fill", colour);
+  const arc = $("arc");
+  arc.setAttribute("stroke", colour);
+  arc.setAttribute("stroke-dashoffset", String(ARC * (1 - score / 100)));
+
+  const strip = $("vstrip");
+  strip.hidden = false;
+  strip.className = "verdict-strip v-" + result.verdict;
+  $("vlabel").textContent = result.verdict_label;
+  $("vaction").textContent = result.recommended_action;
+  $("timing").textContent = result.scan_ms != null ? `${Number(result.scan_ms).toFixed(1)} ms` : "";
+
+  // score breakdown
+  $("meters").hidden = false;
+  const ml = result.ml_probability;
+  $("m-ml").style.width = (ml != null ? ml * 100 : 0) + "%";
+  $("v-ml").textContent = ml != null ? (ml * 100).toFixed(1) : "n/a";
+  $("m-rule").style.width = result.rule_score + "%";
+  $("v-rule").textContent = Number(result.rule_score).toFixed(1);
+  $("m-total").style.width = score + "%";
+  $("m-total").style.background = colour;
+  $("v-total").textContent = score.toFixed(1);
+
+  // findings
+  const findings = result.findings || [];
+  $("fcount").textContent = findings.length ? `${findings.length} signal${findings.length > 1 ? "s" : ""}` : "";
+  $("findings").innerHTML = findings.length
+    ? findings.map((finding) => `
+        <div class="finding">
+          <span class="sev sev-${esc(finding.severity)}">${esc(finding.severity)}</span>
+          <div>
+            <div class="ftitle">${esc(finding.title)}</div>
+            <div class="fdetail">${esc(finding.detail)}</div>
+            <div class="fweight">${finding.id} · weight ${finding.weight > 0 ? "+" : ""}${finding.weight}</div>
+          </div>
+        </div>`).join("")
+    : `<div class="empty">No rule fired for this address.</div>`;
+
+  // anatomy
+  const parts = result.url_parts;
+  if (parts) {
+    $("card-anatomy").hidden = false;
+    const sub = parts.subdomain ? `<em class="seg-sub">${esc(parts.subdomain)}</em>.` : "";
+    $("anatomy").innerHTML =
+      `<em class="seg-scheme">${esc(parts.scheme)}://</em>${sub}` +
+      `<em class="seg-dom">${esc(parts.registrable_domain)}</em>` +
+      `<em class="seg-path">${esc(parts.path)}${parts.query ? "?" + esc(parts.query) : ""}</em>`;
+    const rep = result.reputation || {};
+    $("anatomy-key").innerHTML = `
+      <div><dt>Real owner</dt><dd>${esc(parts.registrable_domain)}</dd></div>
+      <div><dt>Subdomain</dt><dd>${parts.subdomain ? esc(parts.subdomain) : "—"}</dd></div>
+      <div><dt>Extension</dt><dd>.${esc(parts.tld)}</dd></div>
+      <div><dt>Encryption</dt><dd>${parts.scheme === "https" ? "HTTPS" : "none (HTTP)"}</dd></div>
+      <div><dt>Known site</dt><dd>${rep.allowlisted ? "yes — on allowlist" : "not on allowlist"}</dd></div>`;
+  }
+
+  // signals
+  const features = result.features || {};
+  const active = Object.entries(features)
+    .filter(([key, value]) => typeof value === "number" && value !== 0 && key !== "brand_distance")
+    .sort((a, b) => b[1] - a[1]).slice(0, 14);
+  if (active.length) {
+    $("card-signals").hidden = false;
+    $("signals").querySelector("tbody").innerHTML = active.map(
+      ([key, value]) => `<tr><td><code>${esc(key)}</code></td><td class="n">${
+        Number.isInteger(value) ? value : value.toFixed(2)}</td></tr>`).join("");
+  }
+}
+
+/* ---------- single scan ---------- */
+$("form-single").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const url = $("url").value.trim();
+  if (!url) { $("url").focus(); return; }
+  const button = $("btn-scan");
+  button.disabled = true; button.textContent = "Scanning…";
+  try {
+    render(await scan(url));
+  } finally {
+    button.disabled = false; button.textContent = "Scan link";
+  }
+});
+
+/* ---------- examples ---------- */
+const EXAMPLES = [
+  ["good", "https://nutech.edu.pk/admissions"],
+  ["good", "https://accounts.google.com/signin/v2/identifier?service=mail"],
+  ["bad", "http://paypal.com.secure-verify.tk/login/update.php"],
+  ["bad", "https://www.paypa1.com/us/webapps/mpp/home"],
+  ["bad", "http://103.21.58.117:8080/dhl/tracking/confirm.php?id=8821"],
+  ["bad", "https://nutech-edu-pk.student-portal-login.cf/account/verify.php"],
+  ["bad", "https://easypaisa-bonus-claim.winner-prize.ga/claim/now.php"],
+];
+$("examples").insertAdjacentHTML("beforeend", EXAMPLES.map(
+  ([kind, url]) => `<button class="ex ${kind}" type="button" data-url="${esc(url)}">${esc(
+    url.replace(/^https?:\/\//, "").slice(0, 44))}${url.length > 52 ? "…" : ""}</button>`).join(""));
+$("examples").addEventListener("click", (event) => {
+  const button = event.target.closest(".ex");
+  if (!button) return;
+  $("url").value = button.dataset.url;
+  $("form-single").requestSubmit();
+});
+
+/* ---------- batch ---------- */
+let lastBatch = [];
+const SAMPLE = EXAMPLES.map(([, url]) => url).concat([
+  "https://github.com/anthropics/claude-code",
+  "https://secure.paypal.com/myaccount/summary",
+  "https://appleid.apple.com.manage-account.verify-info.cc/signin",
+  "https://metamask-wallet-recovery.seed-verify.xyz/restore/phrase",
+  "http://bit.ly/3xKd9Qa",
+  "https://outlook-owa-mailbox-full.quarantine-release.sbs/owa/auth.aspx",
+]).join("\n");
+
+$("btn-sample").addEventListener("click", () => { $("urls").value = SAMPLE; });
+
+$("form-batch").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const urls = $("urls").value.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 200);
+  if (!urls.length) { $("urls").focus(); return; }
+  const button = $("btn-batch");
+  button.disabled = true; button.textContent = "Scanning…";
+  try {
+    let results;
+    if (API.available) {
+      try {
+        const response = await fetch("api/scan/batch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls, explain: false }),
+        });
+        results = response.ok ? (await response.json()).results : null;
+      } catch { results = null; }
+    }
+    if (!results) results = urls.map(scanLocal);
+    lastBatch = results;
+    renderBatch(results);
+  } finally {
+    button.disabled = false; button.textContent = "Scan all";
+  }
+});
+
+function topFinding(item) {
+  // On an allowlisted domain the keyword rules still fire, so showing one of
+  // them beside a "safe" verdict reads as a contradiction. Say why it passed.
+  if (item.reputation?.allowlisted) return "On reputation allowlist";
+  return (item.findings || []).find((f) => f.severity !== "info")?.title || "—";
+}
+
+function renderBatch(results) {
+  const counts = { dangerous: 0, suspicious: 0, caution: 0, safe: 0 };
+  for (const item of results) counts[item.verdict] = (counts[item.verdict] || 0) + 1;
+  const average = results.reduce((sum, item) => sum + item.risk_score, 0) / results.length;
+  const sorted = [...results].sort((a, b) => b.risk_score - a.risk_score);
+
+  $("batch-out").innerHTML = `
+    <div class="tiles" style="margin-top:18px">
+      <div class="tile"><div class="tn">${results.length}</div><div class="tl">scanned</div></div>
+      <div class="tile"><div class="tn" style="color:var(--danger)">${counts.dangerous}</div><div class="tl">dangerous</div></div>
+      <div class="tile"><div class="tn" style="color:var(--suspicious)">${counts.suspicious}</div><div class="tl">suspicious</div></div>
+      <div class="tile"><div class="tn" style="color:var(--caution)">${counts.caution}</div><div class="tl">caution</div></div>
+      <div class="tile"><div class="tn" style="color:var(--safe)">${counts.safe}</div><div class="tl">safe</div></div>
+      <div class="tile"><div class="tn">${average.toFixed(1)}</div><div class="tl">mean risk</div></div>
+    </div>
+    <div class="card"><div class="scroller"><table>
+      <thead><tr><th>Risk</th><th>Verdict</th><th>URL</th><th>Top finding</th></tr></thead>
+      <tbody>${sorted.map((item) => `
+        <tr class="row-${item.verdict}">
+          <td class="n">${item.risk_score.toFixed(1)}</td>
+          <td><span class="pill pill-${item.verdict}">${item.verdict}</span></td>
+          <td><code>${esc(item.url.length > 72 ? item.url.slice(0, 72) + "…" : item.url)}</code></td>
+          <td style="color:var(--ink-soft);font-size:12.5px">${esc(topFinding(item))}</td>
+        </tr>`).join("")}</tbody>
+    </table></div></div>`;
+}
+
+$("btn-csv").addEventListener("click", async () => {
+  if (!lastBatch.length) return;
+  const csv = ["url,risk_score,verdict,findings"].concat(lastBatch.map((item) =>
+    `"${item.url.replace(/"/g, '""')}",${item.risk_score},${item.verdict},"${
+      (item.findings || []).map((f) => f.id).join(" ")}"`)).join("\n");
+  const button = $("btn-csv");
+  try {
+    await navigator.clipboard.writeText(csv);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy blocked";
+  }
+  setTimeout(() => { button.textContent = "Copy results as CSV"; }, 1800);
+});
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((other) => {
+      const selected = other === tab;
+      other.setAttribute("aria-selected", String(selected));
+      $(other.getAttribute("aria-controls")).hidden = !selected;
+    });
+  });
+});
+
+/* ---------- boot ---------- */
+await probe();
+$("url").value = "http://paypal.com.secure-verify.tk/login/update.php";
+render(await scan($("url").value));
+</script>
+</body>
+</html>

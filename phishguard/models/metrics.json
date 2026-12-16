@@ -1,0 +1,251 @@
+{
+  "metadata": {
+    "model_name": "gradient_boost",
+    "trained_at": "2026-12-16T22:37:22+00:00",
+    "dataset_source": "built-in generator (synthetic)",
+    "dataset_size": 12050,
+    "benign_count": 6025,
+    "phish_count": 6025,
+    "test_size": 0.25,
+    "seed": 42,
+    "feature_count": 66,
+    "metrics": {
+      "accuracy": 0.9926983073348822,
+      "precision": 0.9926958831341302,
+      "recall": 0.9926958831341302,
+      "f1": 0.9926958831341302,
+      "roc_auc": 0.9997856395695696,
+      "true_negatives": 1496,
+      "false_positives": 11,
+      "false_negatives": 11,
+      "true_positives": 1495,
+      "false_positive_rate": 0.0072992700729927005,
+      "false_negative_rate": 0.0073041168658698535,
+      "train_seconds": 8.2,
+      "cv_f1_mean": 0.9921888021792256,
+      "cv_f1_std": 0.0018830264091684531
+    },
+    "all_models": {
+      "logreg": {
+        "accuracy": 0.9897112512446067,
+        "precision": 0.9933110367892977,
+        "recall": 0.9860557768924303,
+        "f1": 0.9896701099633456,
+        "roc_auc": 0.9996274578747607,
+        "true_negatives": 1497,
+        "false_positives": 10,
+        "false_negatives": 21,
+        "true_positives": 1485,
+        "false_positive_rate": 0.006635700066357001,
+        "false_negative_rate": 0.013944223107569721,
+        "train_seconds": 0.34,
+        "cv_f1_mean": 0.9903479478848908,
+        "cv_f1_std": 0.0018794745692248026
+      },
+      "tree": {
+        "accuracy": 0.9883836707600399,
+        "precision": 0.9900066622251832,
+        "recall": 0.9867197875166003,
+        "f1": 0.9883604921849019,
+        "roc_auc": 0.995093723755718,
+        "true_negatives": 1492,
+        "false_positives": 15,
+        "false_negatives": 20,
+        "true_positives": 1486,
+        "false_positive_rate": 0.009953550099535502,
+        "false_negative_rate": 0.013280212483399735,
+        "train_seconds": 0.07,
+        "cv_f1_mean": 0.9888664155672391,
+        "cv_f1_std": 0.001747463048170977
+      },
+      "random_forest": {
+        "accuracy": 0.9897112512446067,
+        "precision": 0.9913391072618255,
+        "recall": 0.9880478087649402,
+        "f1": 0.9896907216494846,
+        "roc_auc": 0.9997274780550437,
+        "true_negatives": 1494,
+        "false_positives": 13,
+        "false_negatives": 18,
+        "true_positives": 1488,
+        "false_positive_rate": 0.008626410086264101,
+        "false_negative_rate": 0.01195219123505976,
+        "train_seconds": 1.24,
+        "cv_f1_mean": 0.9916952578540424,
+        "cv_f1_std": 0.0017702891544272615
+      },
+      "gradient_boost": {
+        "accuracy": 0.9926983073348822,
+        "precision": 0.9926958831341302,
+        "recall": 0.9926958831341302,
+        "f1": 0.9926958831341302,
+        "roc_auc": 0.9997856395695696,
+        "true_negatives": 1496,
+        "false_positives": 11,
+        "false_negatives": 11,
+        "true_positives": 1495,
+        "false_positive_rate": 0.0072992700729927005,
+        "false_negative_rate": 0.0073041168658698535,
+        "train_seconds": 8.2,
+        "cv_f1_mean": 0.9921888021792256,
+        "cv_f1_std": 0.0018830264091684531
+      }
+    },
+    "python": "3.13.18",
+    "synthetic_warning": "Trained on generated data - quote these numbers only alongside that caveat. Retrain with --csv on a real feed before publishing results."
+  },
+  "feature_importances": {
+    "sensitive_in_path": 0.6632300553500446,
+    "suspicious_tld": 0.10448089447509663,
+    "sensitive_word_count": 0.054504475285130125,
+    "is_shortener": 0.05113891030504618,
+    "host_digit_ratio": 0.02613044142642664,
+    "host_hyphen_count": 0.025483988810297148,
+    "is_https": 0.01742417741596957,
+    "count_underscore": 0.01243480416545524,
+    "path_length": 0.010830880410816474,
+    "count_slash": 0.004435041003967154,
+    "path_depth": 0.004418865579163387,
+    "brand_distance": 0.0031012588076989897,
+    "host_is_ip": 0.002002651584428177,
+    "query_length": 0.0018420403066571399,
+    "is_typosquat": 0.0017388908628515512,
+    "subdomain_count": 0.0014787860310793589,
+    "brand_in_path": 0.0014247349234418436,
+    "longest_token_length": 0.0013212729422231336,
+    "vowel_ratio": 0.0012877315220559953,
+    "hex_encoded_count": 0.0009465251079913031,
+    "digit_ratio": 0.0009345493667682459,
+    "digit_letter_switches": 0.0008754008490003719,
+    "url_length": 0.000831275889451713,
+    "fragment_length": 0.0008168157261875831,
+    "host_entropy": 0.0007619463632135398,
+    "count_letters": 0.0006018148609220291,
+    "count_percent": 0.0005850865339074801,
+    "letter_ratio": 0.0005218072504364181,
+    "domain_entropy": 0.0004987886953591734,
+    "domain_length": 0.0004979964624558744,
+    "special_ratio": 0.00045423938137079546,
+    "tld_length": 0.0003808010547775786,
+    "repeated_char_run": 0.00037089100049916195,
+    "count_digits": 0.00032487222086871056,
+    "count_hyphens": 0.0002784399034647925,
+    "count_specials": 0.0002708531289306168,
+    "query_param_count": 0.000221955605936896,
+    "hostname_length": 0.0002203143613447965,
+    "count_dots": 0.00021303153776736363,
+    "count_question": 0.00021290339995103867
+  },
+  "misclassified_sample": [
+    {
+      "url": "https://urlz.fr/b82649Q",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://cutt.ly/YdDaa3",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://clck.ru/H05Z4N",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://bit.ly/TPNcCHH",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://t.co/C0NWZeYN",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://x.co/AS3CP2d",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://lnkd.in/LBaD6E7N",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://x.co/UP5bc6eK",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://soo.gd/AVVPFcB2",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://portal.nutech.edu.pk/account/password-reset?token=a1b2c3d4e5",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://goo.gl/BTRA7TME",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://goo.gl/4GZVKFN",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://v.gd/GX8fDZL",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://rb.gy/15HAV3A5",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://s2r.co/e0JH8WN",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://soo.gd/TRKQYYfL",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://tinyurl.com/UZEcUNNa",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://is.gd/VMMXde",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://out.reddit.com/redirect",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://s2r.co/JLE5Va",
+      "true": 1,
+      "predicted": 0
+    },
+    {
+      "url": "https://v.gd/RH0ZcL",
+      "true": 0,
+      "predicted": 1
+    },
+    {
+      "url": "https://shorturl.at/TdeN69fe",
+      "true": 1,
+      "predicted": 0
+    }
+  ]
+}
